@@ -2,6 +2,7 @@
 const HandyHand = ({
   width,
   height,
+  className,
 }: {
   width?: number | string;
   height?: number | string;
@@ -10,10 +11,10 @@ const HandyHand = ({
   <svg
     width={width || 24}
     height={height || 24}
-    viewBox="0 0 512 512"
+    viewBox="36.5 142.1 439 227.8"
     fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"
     strokeWidth={34}
-    className="text-text"
+    className={className ?? "text-text"}
     xmlns="http://www.w3.org/2000/svg"
   >
     <path d="M55.5 292.2C70.1 292.2 70.1 256.2 84.6 256.2C101.1 256.2 101.1 306.7 117.6 306.7C132.2 306.7 158.9 274.2 164.7 247.5C170.6 220.8 180.8 177.1 209.9 177.1C236.6 177.1 251.6 196.5 251.6 223.2C251.6 254.8 224.4 291.2 173.5 337.3C205 336.3 229.3 333.9 244.8 331C254.5 329.1 260.4 327.1 264.7 324.2" />

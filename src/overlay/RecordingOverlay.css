@@ -6,7 +6,7 @@
   /* Near-opaque app surface (theme.css --color-background at 98%). Auto-flips
      light/dark with --color-background, so no dark-mode override is needed. */
   --s-surface: color-mix(in srgb, var(--color-background) 98%, transparent);
-  /* Accent = logo pink; flips automatically via --color-logo-primary. */
+  /* Accent = flow21 blue; flips automatically via --color-logo-primary. */
   --s-accent: var(--color-logo-primary);
   /* The rest come from theme.css, which already follows the theme setting. */
   --s-accent-soft: color-mix(
@@ -344,6 +344,35 @@
   background: var(--s-muted);
   opacity: 0.45;
   animation: none;
+}
+/* flow21 logo in the pill's left slot: grey while arming, accent once the mic
+   delivers audio, breathing while transcribing (replaces Handy's dot + spinner). */
+.slogo {
+  display: block;
+  width: 30px;
+  height: 17px;
+  flex: none;
+  color: var(--s-accent);
+  transition:
+    color 180ms ease,
+    opacity 180ms ease;
+}
+.slogo.arming {
+  color: var(--s-muted);
+  opacity: 0.45;
+}
+.slogo.working {
+  animation: slogo-breathe 1.4s ease-in-out infinite;
+}
+@keyframes slogo-breathe {
+  50% {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slogo.working {
+    animation: none;
+  }
 }
 @keyframes sdot-pulse {
   0% {

@@ -14,12 +14,12 @@
      in App.css reference these, so a hex value lives in exactly one place. */
   --light-color-text: #191816;
   --light-color-background: #f7f5f0;
-  --light-color-logo-primary: #c9bda5;
+  --light-color-logo-primary: #2b8dbe; /* AI Native blue */
   --light-color-logo-stroke: #2b2823;
 
   --dark-color-text: #fbfbfb;
   --dark-color-background: #2c2b29;
-  --dark-color-logo-primary: #8a7f6a;
+  --dark-color-logo-primary: #4fb0e0;
 
   /* Status colors. Each has a -wash tint below. */
   --light-color-warning: #d97706;
@@ -127,7 +127,7 @@
   );
 
   /* Tokens that do not change between light and dark */
-  --color-background-ui: #191816;
+  --color-background-ui: #1a6f9c; /* AI Native blue-ink: white text 5.6:1 */
   --color-mid-gray: #808080;
 
   /* Active palette — defaults to light, follows the OS via the media query

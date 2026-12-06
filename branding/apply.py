@@ -147,9 +147,18 @@ open(os.path.join(ICONS, "HandyTextLogo.tsx"), "w").write(HEADER + f'''const Han
 export default HandyTextLogo;
 ''')
 
+# Tight viewBox around the glyph: control points bound each Bezier, plus half the stroke.
+_nums = [float(n) for d in glyph_d for n in re.findall(r"-?\d+(?:\.\d+)?", d)]
+_xs, _ys = _nums[0::2], _nums[1::2]
+_pad = glyph_sw / 2 + 2
+glyph_tight_vb = (f"{min(_xs) - _pad:g} {min(_ys) - _pad:g} "
+                  f"{max(_xs) - min(_xs) + 2 * _pad:g} {max(_ys) - min(_ys) + 2 * _pad:g}")
+
+# Also used in the recording pill (src/overlay), which passes its own colour class.
 open(os.path.join(ICONS, "HandyHand.tsx"), "w").write(HEADER + f'''const HandyHand = ({{
   width,
   height,
+  className,
 }}: {{
   width?: number | string;
   height?: number | string;
@@ -158,10 +167,10 @@ open(os.path.join(ICONS, "HandyHand.tsx"), "w").write(HEADER + f'''const HandyHa
   <svg
     width={{width || 24}}
     height={{height || 24}}
-    viewBox="{glyph_vb}"
+    viewBox="{glyph_tight_vb}"
     {SVG_STROKE}
     strokeWidth={{{glyph_sw:g}}}
-    className="text-text"
+    className={{className ?? "text-text"}}
     xmlns="http://www.w3.org/2000/svg"
   >
 {jsx_paths(glyph_d, "    ")}
