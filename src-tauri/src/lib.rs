@@ -1118,6 +1118,8 @@ pub fn run(cli_args: CliArgs) {
             overlay::update_overlay_enabled_cache(
                 settings.overlay_style != settings::OverlayStyle::None,
             );
+            // macOS: the idle pill is on screen from launch.
+            overlay::sync_idle_overlay(&app_handle);
 
             // Pre-warm GPU/accelerator enumeration on a background thread. The first
             // device listing opens the GPU, which on macOS loads ggml's Metal library

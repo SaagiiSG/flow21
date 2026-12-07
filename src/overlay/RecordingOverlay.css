@@ -18,6 +18,11 @@
   --s-faint: var(--color-ink-3);
   --s-border: var(--color-line);
   --s-hair: var(--color-wash);
+  --s-gold: #d5a300; /* AI Native gold: only on the waveform's loudest peaks */
+  /* Idle pill: a dark capsule in both themes (ink #191816, paper edge), so it
+     reads over light and dark apps alike. */
+  --s-idle: rgba(25, 24, 22, 0.86);
+  --s-idle-border: rgba(247, 245, 240, 0.24);
 
   /* Card geometry — single source of truth for the visible overlay sizes. The
      native overlay window (overlay.rs) is sized from these: it must be at least
@@ -31,6 +36,8 @@
                          center longer labels; shared by Live (collapsed) + minimal */
   --ov-open-w: 392px; /* Live panel, expanded */
   --ov-base-h: 40px; /* control-row height (.sbase) */
+  --ov-idle-w: 38px; /* idle pill between sessions (macOS), plus its border */
+  --ov-idle-h: 6px;
   --ov-cap-max-h: 64px; /* max height of the scrolling live-text region */
 }
 
@@ -136,7 +143,9 @@
   animation: scard-pop 460ms cubic-bezier(0.22, 1, 0.36, 1);
   transition:
     width 460ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 460ms cubic-bezier(0.22, 1, 0.36, 1);
+    border-radius 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms ease,
+    border-color 220ms ease;
   will-change: transform, width, opacity;
 }
 @keyframes scard-pop {
@@ -179,6 +188,28 @@
 }
 .scard.compact.cworking {
   width: var(--ov-work-w);
+}
+
+/* Idle (macOS, between sessions): whichever card was up shrinks into a thin
+   dark capsule and grows back out of it on the next press. The window is
+   click-through meanwhile (overlay.rs). Placed after the size rules above so it
+   wins over .open / .working / .compact. */
+.scard.sidle {
+  width: var(--ov-idle-w);
+  border-radius: 999px;
+  background: var(--s-idle);
+  border-color: var(--s-idle-border);
+}
+.scard.sidle .sbase {
+  height: var(--ov-idle-h);
+  opacity: 0;
+  transition:
+    height 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 120ms ease;
+}
+/* Nothing loops while the row is hidden. */
+.scard.sidle .slogo {
+  animation: none;
 }
 
 /* Notice: badge and title, in the pill and the Live panel. */
@@ -311,6 +342,11 @@
      sized. */
   grid-template-columns: minmax(22px, 1fr) auto minmax(22px, 1fr);
   align-items: center;
+  /* Growing out of the idle pill, the row fades in once there's room for it;
+     shrinking (.sidle above), it fades out first. */
+  transition:
+    height 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease 180ms;
 }
 .sbase-l {
   display: flex;
@@ -361,6 +397,22 @@
   color: var(--s-muted);
   opacity: 0.45;
 }
+/* Live logo strokes take the pill's gradient (#slogo-grad, RecordingOverlay.tsx);
+   arming stays flat grey. */
+.slogo:not(.arming) {
+  stroke: url(#slogo-grad);
+}
+.sgrad {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.sgrad-edge {
+  stop-color: var(--color-background-ui);
+}
+.sgrad-mid {
+  stop-color: var(--s-accent);
+}
 .slogo.working {
   animation: slogo-breathe 1.4s ease-in-out infinite;
 }
@@ -371,6 +423,13 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .slogo.working {
+    animation: none;
+  }
+  /* The idle pill and the session pill swap in one step instead of morphing. */
+  .scard,
+  .scard .sbase,
+  .scard.sidle .sbase {
+    transition: none;
     animation: none;
   }
 }
@@ -394,59 +453,68 @@
   opacity: 1;
 }
 
-/* Waveform — reactive only after the first microphone callback. While arming,
-   a muted travelling pulse acknowledges the shortcut without pretending that
-   audio levels are already being received. */
+/* Waveform: columns of dots over a thin centre line, with a soft glow. Each
+   column's height is an odd number of 3px rows (RecordingOverlay.tsx), so the
+   centred dot mask never cuts a dot. Gold reaches only the outermost row, so it
+   shows on the loudest peaks alone. Until the first microphone callback the
+   columns stay down and the line is grey, without pretending to hear audio. */
 .swave {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 3px;
-  padding-right: 8px;
-  height: 18px;
+  gap: 3px; /* columns sit wider apart than the 3px rows, so they read as columns */
+  margin-right: 8px;
+  height: 21px; /* (2 * WAVE_ROWS + 1) * WAVE_STEP */
   flex: none;
+  filter: drop-shadow(0 0 2px var(--s-accent-soft))
+    drop-shadow(0 0 4px var(--s-accent-soft));
+}
+.swave::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 10px;
+  height: 1px;
+  background: var(--s-accent);
+  opacity: 0.6;
+  /* Quiet at the edges. */
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 30%,
+    #000 70%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 30%,
+    #000 70%,
+    transparent
+  );
 }
 .swave i {
-  width: 4px;
-  min-height: 3px;
-  max-height: 18px;
-  border-radius: 2px;
-  background: var(--s-accent);
-  transition:
-    height 80ms linear,
-    background-color 180ms ease,
-    opacity 180ms ease;
+  position: relative; /* above the line */
+  width: 2px;
+  background: linear-gradient(
+      to bottom,
+      var(--s-gold) 3px,
+      var(--s-accent) 4px calc(100% - 4px),
+      var(--s-gold) calc(100% - 3px)
+    )
+    center / 100% 21px no-repeat;
+  -webkit-mask: radial-gradient(circle, #000 0.9px, transparent 1.2px) center /
+    2px 3px repeat-y;
+  mask: radial-gradient(circle, #000 0.9px, transparent 1.2px) center / 2px 3px
+    repeat-y;
+}
+.swave.arming::before {
+  background: var(--s-muted);
+  opacity: 0.4;
 }
 .swave.arming i {
-  height: 6px !important;
-  background: var(--s-muted);
-  opacity: 0.35;
-  animation: swave-arming 900ms ease-in-out infinite;
-}
-.swave.arming i:nth-child(2),
-.swave.arming i:nth-child(8) {
-  animation-delay: 75ms;
-}
-.swave.arming i:nth-child(3),
-.swave.arming i:nth-child(7) {
-  animation-delay: 150ms;
-}
-.swave.arming i:nth-child(4),
-.swave.arming i:nth-child(6) {
-  animation-delay: 225ms;
-}
-.swave.arming i:nth-child(5) {
-  animation-delay: 300ms;
-}
-@keyframes swave-arming {
-  0%,
-  100% {
-    transform: scaleY(0.55);
-    opacity: 0.25;
-  }
-  50% {
-    transform: scaleY(1.5);
-    opacity: 0.7;
-  }
+  height: 0 !important;
 }
 .sx {
   width: 22px;

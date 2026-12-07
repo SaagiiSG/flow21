@@ -604,6 +604,10 @@ fn show_overlay_state_on_main(app_handle: &AppHandle, state: &str) {
             };
             let pos_calc_elapsed = pos_started.elapsed() - set_pos_elapsed;
 
+            // The idle pill is click-through; a session needs its cancel button.
+            #[cfg(target_os = "macos")]
+            let _ = overlay_window.set_ignore_cursor_events(false);
+
             let show_started = std::time::Instant::now();
             let _ = overlay_window.show();
             let show_elapsed = show_started.elapsed();
@@ -777,18 +781,51 @@ static OVERLAY_SESSION_SHOWING: AtomicBool = AtomicBool::new(false);
 /// can't say: a model that doesn't stream gets the compact pill under Live too.
 static OVERLAY_SESSION_LIVE: AtomicBool = AtomicBool::new(false);
 
-/// Hides the recording overlay window with fade-out animation
+/// macOS keeps a thin idle pill on screen between sessions (like Wispr Flow)
+/// while the overlay is on.
+/// shortcut: Windows/Linux still hide the overlay; untested there (topmost
+/// re-assertion, layer shell), port once someone can try it on those.
+fn keeps_idle_pill() -> bool {
+    cfg!(target_os = "macos") && OVERLAY_ENABLED.load(Ordering::Relaxed)
+}
+
+/// Puts the idle pill up, or takes the overlay down when it's off. Runs at
+/// startup and when the overlay style changes; a showing session is left alone.
+pub fn sync_idle_overlay(app_handle: &AppHandle) {
+    if !cfg!(target_os = "macos") || is_session_showing() {
+        return;
+    }
+    if !keeps_idle_pill() {
+        hide_recording_overlay(app_handle);
+        return;
+    }
+    if let Some(overlay_window) = app_handle.get_webview_window("recording_overlay") {
+        let _ = overlay_window.set_ignore_cursor_events(true);
+        let _ = overlay_window.emit("hide-overlay", true);
+        let _ = overlay_window.show();
+    }
+}
+
+/// Hides the recording overlay window with fade-out animation, or on macOS
+/// shrinks it back to the idle pill.
 pub fn hide_recording_overlay(app_handle: &AppHandle) {
     OVERLAY_SESSION_SHOWING.store(false, Ordering::SeqCst);
     OVERLAY_SESSION_LIVE.store(false, Ordering::SeqCst);
     // Always hide the overlay regardless of settings - if setting was changed while recording,
     // we still want to hide it properly
     if let Some(overlay_window) = app_handle.get_webview_window("recording_overlay") {
+        if keeps_idle_pill() {
+            // The window stays up; click-through so the idle pill never blocks
+            // the app underneath. The payload tells the page to shrink, not fade.
+            let _ = overlay_window.set_ignore_cursor_events(true);
+            let _ = overlay_window.emit("hide-overlay", true);
+            return;
+        }
         // Snapshot before doing anything observable, so any show that lands
         // after this point invalidates the delayed hide below.
         let scheduled_at = OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst);
         // Emit event to trigger fade-out animation
-        let _ = overlay_window.emit("hide-overlay", ());
+        let _ = overlay_window.emit("hide-overlay", false);
         // Hide the window after a short delay to allow animation to complete,
         // unless a newer session has shown the overlay again by then.
         let window_clone = overlay_window.clone();

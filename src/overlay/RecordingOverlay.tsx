@@ -28,9 +28,16 @@ type OverlayState =
 const isNoticeState = (state: OverlayState) =>
   state === "notice" || state === "live_notice";
 
-// Number of reactive bars in the waveform (the simple, smoothed style shared by
-// every overlay form). Mic levels arrive as 16 FFT buckets; we take the first N.
-const WAVE_BARS = 9;
+// Which mic-level bucket drives each dot column of the waveform (shared by every
+// overlay form). Levels arrive as 16 FFT buckets, low to high pitch. The low,
+// loud ones sit mid-pill, shuffled so neighbouring columns move apart like speech.
+const WAVE_ORDER = [11, 8, 5, 9, 2, 4, 0, 3, 1, 6, 7, 10, 12];
+const WAVE_BARS = WAVE_ORDER.length;
+const WAVE_MID = (WAVE_BARS - 1) / 2;
+// Dot rows above and below the centre line at full voice, and their pitch in
+// px. Matches the mask tile and gold tips in RecordingOverlay.css.
+const WAVE_ROWS = 3;
+const WAVE_STEP = 3;
 
 // Only call out a model load in the Live preview once it has run this long.
 // Warm loads finish in well under this (~0.2s on Apple Silicon, ~1.5s on a
@@ -47,6 +54,10 @@ const NOTICE_PILL_CHROME = 49;
 const RecordingOverlay: React.FC = () => {
   const { t } = useTranslation();
   const [isVisible, setIsVisible] = useState(false);
+  // macOS keeps a thin idle pill on screen between sessions; each hide says
+  // whether to shrink to it or fade away. True until told otherwise, because
+  // the backend shows the idle window at launch, before this page listens.
+  const [idlePill, setIdlePill] = useState(true);
   const [state, setState] = useState<OverlayState>("recording");
   // `Stream::play()` returning does not mean hardware callbacks are flowing.
   // Stay visually in an arming state until the backend processes the first
@@ -138,8 +149,9 @@ const RecordingOverlay: React.FC = () => {
         setIsVisible(true);
       });
 
-      const unlistenHide = await listen("hide-overlay", () => {
+      const unlistenHide = await listen<boolean>("hide-overlay", (event) => {
         setIsVisible(false);
+        setIdlePill(event.payload === true);
         setCaptureReady(false);
         // A notice keeps rendering while it fades. Dropping the transcript here
         // stops a later notice from showing an old session's text.
@@ -250,7 +262,9 @@ const RecordingOverlay: React.FC = () => {
     setOverflowing(false);
   }, [session]);
 
-  const shownNotice = notice && isNoticeState(state) ? notice : null;
+  // Between sessions the card shrinks into the idle pill instead of leaving.
+  const idle = idlePill && !isVisible;
+  const shownNotice = notice && isNoticeState(state) && !idle ? notice : null;
   const noticeTitle = shownNotice
     ? t(noticeDisplay(shownNotice.code).title)
     : "";
@@ -264,7 +278,7 @@ const RecordingOverlay: React.FC = () => {
     );
   }, [noticeTitle, isVisible]);
 
-  if (!isVisible && !shownNotice) return null;
+  if (!isVisible && !shownNotice && !idle) return null;
 
   // Re-pin when the user is within ~a line of the bottom; unpin otherwise.
   const handleStreamScroll = () => {
@@ -281,17 +295,37 @@ const RecordingOverlay: React.FC = () => {
     : t("overlay.transcribing");
 
   // ---- Shared building blocks (one visual language for every overlay form) ----
+  // Columns of dots over a thin centre line, after the AI Native hero's voice
+  // wave: speech swells in the centre, the edges stay quiet, silence is the line.
   const waveform = (
     <div className={`swave ${captureReady ? "ready" : "arming"}`}>
-      {levels.map((v, i) => (
-        <i
-          key={i}
-          style={{
-            height: `${Math.max(3, Math.min(18, 3 + Math.pow(v, 0.7) * 15))}px`,
-          }}
-        />
-      ))}
+      {WAVE_ORDER.map((bucket, i) => {
+        const v = levels[bucket];
+        const edge = 1 - 0.5 * ((i - WAVE_MID) / WAVE_MID) ** 2;
+        const rows = Math.round(Math.pow(v, 0.7) * edge * WAVE_ROWS);
+        const height = rows ? (2 * rows + 1) * WAVE_STEP : 0;
+        return <i key={i} style={{ height: `${height}px` }} />;
+      })}
     </div>
+  );
+
+  // One gradient across both logo strokes: deeper blue on the waves, the accent
+  // on "21". userSpaceOnUse spans HandyHand's viewBox (x 36.5 to 475.5).
+  const logoGradient = (
+    <svg className="sgrad" aria-hidden="true">
+      <linearGradient
+        id="slogo-grad"
+        gradientUnits="userSpaceOnUse"
+        x1="36.5"
+        x2="475.5"
+        y1="0"
+        y2="0"
+      >
+        <stop offset="0" className="sgrad-edge" />
+        <stop offset="0.5" className="sgrad-mid" />
+        <stop offset="1" className="sgrad-edge" />
+      </linearGradient>
+    </svg>
   );
 
   const cancelBtn = (
@@ -372,19 +406,22 @@ const RecordingOverlay: React.FC = () => {
     // transcript stays put under a working spinner instead of collapsing and
     // squishing the text mid-stream. Only fall back to the small working pill
     // when there was no text to preserve.
-    const open = liveNotice
-      ? hasText || !!noticeText
-      : hasText || loadingNotice || (loadNoticeShown && !working);
+    const open =
+      !idle &&
+      (liveNotice
+        ? hasText || !!noticeText
+        : hasText || loadingNotice || (loadNoticeShown && !working));
     const collapsed = working && !hasText;
 
     return (
       <div dir={direction} className={`ov-stage ${position}`}>
         {noticeProbe}
+        {logoGradient}
         <div
           key={session}
           className={`scard ${open ? "open" : ""} ${collapsed ? "working" : ""} ${
-            isVisible ? "" : "leaving"
-          } ${noticeClass}`}
+            isVisible || idle ? "" : "leaving"
+          } ${idle ? "sidle" : ""} ${noticeClass}`}
           style={liveNotice && !open ? { width: noticeWidth } : undefined}
           onClick={dismissNotice}
         >
@@ -408,7 +445,7 @@ const RecordingOverlay: React.FC = () => {
                   <span className="tentative">{streamText.tentative}</span>
                   {/* Drop the blinking caret once finalizing — it's no longer
                       capturing, and a static spinner conveys the work. */}
-                  {!working && !loadingNotice && !liveNotice && (
+                  {!working && !loadingNotice && !liveNotice && !idle && (
                     <span className="scaret" />
                   )}
                 </p>
@@ -440,11 +477,14 @@ const RecordingOverlay: React.FC = () => {
   return (
     <div
       dir={direction}
-      className={`ov-stage ${position} ov-fade ${isVisible ? "show" : ""}`}
+      className={`ov-stage ${position} ov-fade ${isVisible || idle ? "show" : ""}`}
     >
       {noticeProbe}
+      {logoGradient}
       <div
-        className={`scard compact ${working && isVisible ? "cworking" : ""} ${noticeClass}`}
+        className={`scard compact ${working && isVisible ? "cworking" : ""} ${
+          idle ? "sidle" : ""
+        } ${noticeClass}`}
         style={shownNotice ? { width: noticeWidth } : undefined}
         onClick={dismissNotice}
       >

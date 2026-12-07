@@ -776,6 +776,8 @@ pub fn change_overlay_style_setting(app: AppHandle, style: String) -> Result<(),
 
     // Reposition in case the window needs to re-center for the new style.
     crate::utils::update_overlay_position(&app);
+    // macOS: show the idle pill when the overlay turns on, remove it when off.
+    crate::overlay::sync_idle_overlay(&app);
 
     Ok(())
 }
