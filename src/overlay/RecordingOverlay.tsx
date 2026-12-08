@@ -295,16 +295,24 @@ const RecordingOverlay: React.FC = () => {
     : t("overlay.transcribing");
 
   // ---- Shared building blocks (one visual language for every overlay form) ----
-  // Columns of dots over a thin centre line, after the AI Native hero's voice
-  // wave: speech swells in the centre, the edges stay quiet, silence is the line.
+  // Columns of dots, after the AI Native hero's voice wave: speech swells in the
+  // centre, the edges stay quiet, silence is a dotted line (one dot a column).
   const waveform = (
     <div className={`swave ${captureReady ? "ready" : "arming"}`}>
       {WAVE_ORDER.map((bucket, i) => {
         const v = levels[bucket];
         const edge = 1 - 0.5 * ((i - WAVE_MID) / WAVE_MID) ** 2;
         const rows = Math.round(Math.pow(v, 0.7) * edge * WAVE_ROWS);
-        const height = rows ? (2 * rows + 1) * WAVE_STEP : 0;
-        return <i key={i} style={{ height: `${height}px` }} />;
+        // A resting dot is dimmer, more so towards the edges, like the old line.
+        return (
+          <i
+            key={i}
+            style={{
+              height: `${(2 * rows + 1) * WAVE_STEP}px`,
+              opacity: rows ? 1 : 0.6 * edge,
+            }}
+          />
+        );
       })}
     </div>
   );

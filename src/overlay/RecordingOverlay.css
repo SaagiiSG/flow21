@@ -453,13 +453,13 @@
   opacity: 1;
 }
 
-/* Waveform: columns of dots over a thin centre line, with a soft glow. Each
-   column's height is an odd number of 3px rows (RecordingOverlay.tsx), so the
-   centred dot mask never cuts a dot. Gold reaches only the outermost row, so it
-   shows on the loudest peaks alone. Until the first microphone callback the
-   columns stay down and the line is grey, without pretending to hear audio. */
+/* Waveform: columns of dots with a soft glow; in silence each column is one dot,
+   so the centre line is dotted too. Each column's height is an odd number of 3px
+   rows (RecordingOverlay.tsx), so the centred dot mask never cuts a dot. Gold
+   reaches only the outermost row, so it shows on the loudest peaks alone. Until
+   the first microphone callback the columns stay one grey dot, without
+   pretending to hear audio. */
 .swave {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 3px; /* columns sit wider apart than the 3px rows, so they read as columns */
@@ -469,33 +469,7 @@
   filter: drop-shadow(0 0 2px var(--s-accent-soft))
     drop-shadow(0 0 4px var(--s-accent-soft));
 }
-.swave::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 10px;
-  height: 1px;
-  background: var(--s-accent);
-  opacity: 0.6;
-  /* Quiet at the edges. */
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 30%,
-    #000 70%,
-    transparent
-  );
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 30%,
-    #000 70%,
-    transparent
-  );
-}
 .swave i {
-  position: relative; /* above the line */
   width: 2px;
   background: linear-gradient(
       to bottom,
@@ -509,12 +483,10 @@
   mask: radial-gradient(circle, #000 0.9px, transparent 1.2px) center / 2px 3px
     repeat-y;
 }
-.swave.arming::before {
-  background: var(--s-muted);
-  opacity: 0.4;
-}
 .swave.arming i {
-  height: 0 !important;
+  height: 3px !important;
+  opacity: 0.4 !important;
+  background: var(--s-muted);
 }
 .sx {
   width: 22px;
